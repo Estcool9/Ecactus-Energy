@@ -1,0 +1,6 @@
+Ecactus Energy — independent community project maintained by Estcool9.
+Portions derived from Ecactus Ecos Cloud (https://github.com/sjhoeksma/ecactus-ecos-cloud),
+Copyright 2024 S.J. Hoeksma, licensed under Apache License 2.0.
+Modified implementation, migration, coordinator, sensor platform and energy calculations.
+Uses the separately distributed ecactus-ecos-client dependency.
+Not affiliated with or endorsed by Ecactus or Weiheng.

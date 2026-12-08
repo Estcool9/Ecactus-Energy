@@ -1,0 +1,31 @@
+name: Publish release
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Manifest version without v prefix"
+        required: true
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - run: python -m unittest discover -s tests -v
+      - name: Test Home Assistant runtime
+        run: docker run --rm -v "$PWD:/repo:ro" -w /repo --entrypoint /bin/sh ghcr.io/home-assistant/home-assistant:2026.12.1 -c 'pip install --no-cache-dir ecactus-ecos-client==0.1.4 && python tests/ha_runtime.py'
+      - uses: home-assistant/actions/hassfest@master
+      - uses: hacs/action@main
+        with:
+          category: integration
+      - name: Verify version and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          test "$VERSION" = "$(python -c 'import json; print(json.load(open("custom_components/ecactusecos/manifest.json"))["version"])')"
+          gh release create "v$VERSION" --target "$GITHUB_SHA" --title "Ecactus Energy v$VERSION" --notes-file CHANGELOG.md

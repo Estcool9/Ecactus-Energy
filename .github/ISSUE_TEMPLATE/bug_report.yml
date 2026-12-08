@@ -1,0 +1,19 @@
+name: Bug report
+description: Report a problem with Ecactus Energy
+body:
+  - type: input
+    attributes:
+      label: Home Assistant version
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: Ecactus Energy version
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Description and steps
+      description: Do not include passwords, tokens, email addresses, serial numbers or private URLs.
+    validations:
+      required: true

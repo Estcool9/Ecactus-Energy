@@ -1,0 +1,152 @@
+"""Native power and energy entities with history-safe legacy compatibility."""
+from __future__ import annotations
+
+from hashlib import sha256
+
+from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorStateClass, RestoreSensor
+from homeassistant.const import CONF_ID, PERCENTAGE, UnitOfEnergy, UnitOfPower
+from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.device_registry import DeviceInfo
+from homeassistant.helpers.update_coordinator import CoordinatorEntity
+
+from .const import DERIVED_KEYS, DOMAIN, ENERGY_SOURCES, MAX_SAMPLE_GAP, RAW_KEYS, RAW_NAMES
+from .energy import EnergyAccumulator, legacy_device_key, name_key, number
+
+
+def _legacy_uid(account, key):
+    return f"{DOMAIN}_{account}_{key}_rate"
+
+
+def _linked_helpers(hass, raw_ids):
+    """Detect existing power integration/template helpers; never delete or adopt them."""
+    for entry in hass.config_entries.async_entries():
+        if entry.domain not in ("integration", "template"):
+            continue
+        data = {**entry.data, **entry.options}
+        if data.get("source") in raw_ids:
+            return True
+        state = data.get("state")
+        if isinstance(state, str) and any(entity_id in state for entity_id in raw_ids):
+            return True
+    return False
+
+
+async def async_setup_entry(hass, entry, async_add_entities):
+    coordinator = entry.runtime_data
+    registry = er.async_get(hass)
+    account = entry.data[CONF_ID]
+    entities = []
+    raw_ids = set()
+    for key in RAW_KEYS:
+        uid = _legacy_uid(account, key)
+        existing = registry.async_get_entity_id("sensor", DOMAIN, uid)
+        if existing:
+            raw_ids.add(existing)
+        entities.append(PowerSensor(coordinator, entry, uid, f"{DOMAIN}_{RAW_NAMES[key]}", key))
+
+    devices = coordinator.data["devices"]
+    aliases = coordinator.data["aliases"]
+    for device_id in devices:
+        alias = aliases.get(device_id, "Inverter")
+        for key in RAW_KEYS:
+            legacy_key = legacy_device_key(alias, key)
+            legacy_uid = _legacy_uid(account, legacy_key)
+            existing = registry.async_get_entity_id("sensor", DOMAIN, legacy_uid)
+            stable_uid = f"{DOMAIN}_{account}_device_{sha256(device_id.encode()).hexdigest()[:16]}_{key}"
+            already_stable = registry.async_get_entity_id("sensor", DOMAIN, stable_uid)
+            # Single-device sites get only aggregate entities unless they already have
+            # per-device entities. Keep all existing IDs (including disabled ones).
+            if not existing and not already_stable and len(devices) == 1:
+                continue
+            uid = legacy_uid if existing else stable_uid
+            name = f"{DOMAIN}_{name_key(legacy_key)}"
+            entities.append(PowerSensor(coordinator, entry, uid, name, key, device_id))
+
+    # Existing helpers carry cumulative totals and statistic IDs; replacing them would
+    # risk a discontinuity. Fresh installs (or legacy sites without helpers) get
+    # built-in derived power and estimated energy sensors automatically.
+    if entry.data.get("native_energy") or not _linked_helpers(hass, raw_ids):
+        for key in DERIVED_KEYS:
+            entities.append(PowerSensor(coordinator, entry, f"{DOMAIN}_{account}_{key}", f"{DOMAIN}_{key}", key))
+        for key, source in ENERGY_SOURCES.items():
+            entities.append(EnergySensor(coordinator, entry, f"{DOMAIN}_{account}_{key}", key, source))
+    async_add_entities(entities)
+
+
+class BaseSensor(CoordinatorEntity, SensorEntity):
+    _attr_has_entity_name = False
+
+    def __init__(self, coordinator, entry, uid, name):
+        super().__init__(coordinator)
+        self._attr_unique_id = uid
+        self._attr_name = name
+        self._attr_device_info = DeviceInfo(identifiers={(DOMAIN, entry.entry_id)}, name="Ecactus Energy", manufacturer="Ecactus / Weiheng")
+
+
+class PowerSensor(BaseSensor):
+    _attr_state_class = SensorStateClass.MEASUREMENT
+
+    def __init__(self, coordinator, entry, uid, name, key, device_id=None):
+        super().__init__(coordinator, entry, uid, name)
+        self.key = key
+        self.device_id = device_id
+        if key == "batterySoc":
+            self._attr_device_class = SensorDeviceClass.BATTERY
+            self._attr_native_unit_of_measurement = PERCENTAGE
+        else:
+            self._attr_device_class = SensorDeviceClass.POWER
+            self._attr_native_unit_of_measurement = UnitOfPower.WATT
+
+    @property
+    def native_value(self):
+        if self.device_id is not None:
+            return self.coordinator.data["devices"].get(self.device_id, {}).get(self.key)
+        return self.coordinator.data["values"].get(self.key)
+
+    @property
+    def available(self):
+        return super().available and self.native_value is not None
+
+
+class EnergySensor(CoordinatorEntity, RestoreSensor):
+    """Monotonic estimated energy, restored from HA after reboot."""
+
+    _attr_has_entity_name = False
+    _attr_device_class = SensorDeviceClass.ENERGY
+    _attr_native_unit_of_measurement = UnitOfEnergy.KILO_WATT_HOUR
+    _attr_state_class = SensorStateClass.TOTAL_INCREASING
+    _attr_suggested_display_precision = 3
+
+    def __init__(self, coordinator, entry, uid, key, source):
+        super().__init__(coordinator)
+        self._attr_unique_id = uid
+        self._attr_name = f"{DOMAIN}_{key}"
+        self._attr_device_info = DeviceInfo(identifiers={(DOMAIN, entry.entry_id)}, name="Ecactus Energy", manufacturer="Ecactus / Weiheng")
+        self.source = source
+        self.accumulator = EnergyAccumulator()
+
+    @property
+    def native_value(self):
+        return round(self.accumulator.total, 6)
+
+    @property
+    def available(self):
+        return super().available and self.coordinator.data["values"].get(self.source) is not None
+
+    async def async_added_to_hass(self):
+        await super().async_added_to_hass()
+        previous = await self.async_get_last_sensor_data()
+        if previous is not None and previous.native_unit_of_measurement == UnitOfEnergy.KILO_WATT_HOUR:
+            value = number(previous.native_value)
+            if value is not None and value >= 0:
+                self.accumulator.total = value
+        self._sample()
+
+    def _sample(self):
+        data = self.coordinator.data
+        power = data["values"].get(self.source) if self.coordinator.last_update_success else None
+        self.accumulator.add(power, data["timestamp"], MAX_SAMPLE_GAP)
+
+    def _handle_coordinator_update(self):
+        self._sample()
+        self.async_write_ha_state()

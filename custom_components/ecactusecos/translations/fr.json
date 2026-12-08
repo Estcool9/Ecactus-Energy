@@ -1,0 +1,23 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connecter Ecactus Energy",
+        "description": "Utilisez votre compte cloud Ecos et sélectionnez sa région.",
+        "data": {
+          "username": "Adresse e-mail",
+          "password": "Mot de passe",
+          "host": "Région du cloud"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Authentification échouée",
+      "cannot_connect": "Connexion au cloud impossible",
+      "unknown": "Réponse inattendue du cloud"
+    },
+    "abort": {
+      "already_configured": "Ce compte est déjà configuré"
+    }
+  }
+}
