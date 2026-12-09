@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.3
+
+- Add Marketplace categories for solar/battery systems and energy metering, and cloud connectivity metadata.
+- Document the built-in Marketplace installation flow and the existing-domain ownership limitation for history-preserving upgrades.
+- No changes to sensor calculations, entity identifiers, stored energy values or migration behavior.
+
 ## 0.2.2
 
 - Add native signed net-meter energy, for eight native energy sensors in new installations.

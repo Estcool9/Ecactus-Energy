@@ -11,3 +11,9 @@ Repository administrator checklist:
 - Default search listing is only available after maintainers merge the request and the catalog refreshes.
 
 Do not install the older and newer Ecactus integrations simultaneously; both intentionally share the technical domain for history-safe upgrades.
+
+## Home Assistant 2026.11 and later
+
+Use Settings > Marketplace > Add from link, rather than installing HACS separately. The [official Marketplace catalog guide](https://contributors.home-assistant.io/marketplace/guides/catalog/) explains public listing and the [Marketplace documentation](https://www.home-assistant.io/integrations/marketplace/) explains custom repositories. The manifest includes `energy.solar_batteries` and `energy.meters_monitoring` categories and `cloud` connectivity.
+
+The original repository and Ecactus Energy share `ecactusecos` for historical compatibility. Marketplace explicitly prevents a second installed repository from owning this domain and refuses uninstallation while configuration entries exist. A custom listing can be added, but this alone cannot reassign ownership or updates. Do not remove active configuration entries, purge data, or force an install to resolve this conflict. Existing in-place upgrades must retain the configuration and Recorder history. A supported repository ownership transition is not provided by the current Marketplace UI; keep the previous repository's updates from overwriting the migrated installation.

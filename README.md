@@ -2,9 +2,9 @@
 
 Independent, community-maintained Home Assistant integration for Ecactus Ecos / Weiheng solar and battery systems.
 
-**Read-only cloud monitoring** · Energy dashboard · History-safe upgrades · HACS
+**Read-only cloud monitoring** · Energy dashboard · History-safe upgrades · Marketplace / HACS catalog
 
-[![Open in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Estcool9&repository=Ecactus-Energy&category=integration)
+[![Open in Home Assistant Marketplace](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Estcool9&repository=Ecactus-Energy&category=integration)
 
 ## Features
 
@@ -17,11 +17,13 @@ Independent, community-maintained Home Assistant integration for Ecactus Ecos / 
 
 ## Install
 
-Requires Home Assistant 2026.12 or later (first release tested against 2026.12.1). HACS is optional.
+Requires Home Assistant 2026.12 or later (first release tested against 2026.12.1). The built-in Marketplace replaces HACS starting with Home Assistant 2026.11.
 
-**HACS custom repository:** HACS > menu > Custom repositories > paste `https://github.com/Estcool9/Ecactus-Energy`, category Integration > download > restart Home Assistant. For manual installation, copy only `custom_components/ecactusecos` from this repository into your HA `custom_components` directory and restart. Search for **Ecactus Energy** under Add integration and choose your existing Ecos cloud region.
+**New installations:** Open Settings > Marketplace > Add from link, connect GitHub if prompted, and enter `https://github.com/Estcool9/Ecactus-Energy`. Select Integration if prompted. Open the Ecactus Energy listing, install the release, then restart if requested. Search for **Ecactus Energy** under Add integration and choose your Ecos cloud region.
 
-This repository is prepared for HACS; default catalog inclusion is subject to HACS review. It is not a Supervisor add-on.
+This repository is distributed via the Marketplace custom-repository mechanism. Default catalog inclusion is subject to review by the HACS team. It is not a Supervisor add-on.
+
+**Important for existing installations:** The Marketplace cannot install a second repository that owns the same integration domain. If the original Ecactus Ecos repository is still marked Installed, do not click Install or Uninstall as a way to transfer ownership; follow the migration guide below. Adding a repository to the catalog does not transfer installed-repository ownership. See [distribution notes](docs/DISTRIBUTION.md).
 
 ### Existing Ecactus Ecos users — read before upgrading
 

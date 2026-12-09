@@ -1,10 +1,17 @@
 {
   "domain": "ecactusecos",
   "name": "Ecactus Energy",
+  "categories": [
+    "energy.solar_batteries",
+    "energy.meters_monitoring"
+  ],
   "codeowners": [
     "@Estcool9"
   ],
   "config_flow": true,
+  "connectivity": [
+    "cloud"
+  ],
   "documentation": "https://github.com/Estcool9/Ecactus-Energy",
   "integration_type": "hub",
   "iot_class": "cloud_polling",
@@ -12,5 +19,5 @@
   "requirements": [
     "ecactus-ecos-client==0.1.4"
   ],
-  "version": "0.2.2"
+  "version": "0.2.3"
 }
