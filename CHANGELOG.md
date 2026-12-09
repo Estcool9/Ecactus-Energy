@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.5
+
+- Minimal profile registers only the 11 Energy dashboard sensors on a new installation, rather than registering disabled auxiliaries.
+- Existing auxiliary sensors are preserved on upgrade; an explicitly removed sensor is not recreated in minimal view. Full view can add optional measurements.
+- Retain the single-inverter legacy alias IDs only when they are still registered. No automatic entity deletion, statistics purge, reset or Energy dashboard rewrite.
+
 ## 0.2.4
 
 - Enable an 11-sensor Energy dashboard profile by default on new installations. Optional auxiliaries are disabled by default; existing auxiliary entities are hidden via the entity registry, never disabled or deleted. User-hidden legacy aliases stay hidden.

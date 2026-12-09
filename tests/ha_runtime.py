@@ -36,19 +36,19 @@ class RuntimeTests(unittest.IsolatedAsyncioTestCase):
                 entry = SimpleNamespace(data={"id": True} if legacy else {"id": "test", "native_energy": True}, runtime_data=coordinator, entry_id="test_entry", options={})
                 registry = MagicMock()
                 registry.async_get.return_value = SimpleNamespace(hidden_by=None)
-                registry.async_get_entity_id.side_effect = lambda domain, platform, uid: "sensor.ecactusecos_solar_power" if legacy and uid.endswith("solarPower_rate") else "sensor.legacy_per_device" if legacy and "inverter" in uid else None
+                registry.async_get_entity_id.side_effect = lambda domain, platform, uid: ("sensor.ecactusecos_solar_power" if uid.endswith("_solarPower_rate") else "sensor." + uid) if legacy else None
                 helpers = [SimpleNamespace(domain="integration", data={}, options={"source":"sensor.ecactusecos_solar_power"})] if legacy else []
                 hass = SimpleNamespace(config_entries=SimpleNamespace(async_entries=lambda: helpers))
                 add = MagicMock()
                 with patch("custom_components.ecactusecos.sensor.er.async_get", return_value=registry):
                     await async_setup_entry(hass, entry, add)
                 entities = add.call_args.args[0]
-                self.assertEqual(len(entities), 14 if legacy else 19)
+                self.assertEqual(len(entities), 14 if legacy else 11)
                 self.assertEqual(len({entity.unique_id for entity in entities}), len(entities))
-                self.assertEqual(sum(isinstance(e, EnergySensor) for e in entities), 0 if legacy else 8)
+                self.assertEqual(sum(isinstance(e, EnergySensor) for e in entities), 0 if legacy else 6)
                 if not legacy:
                     self.assertEqual(sum(e.entity_registry_enabled_default for e in entities), 11)
-                    self.assertEqual(sum(not e.entity_registry_enabled_default for e in entities), 8)
+                    self.assertEqual(sum(not e.entity_registry_enabled_default for e in entities), 0)
                 if legacy:
                     self.assertIn("ecactusecos_True_inverterSolarPower_rate", [e.unique_id for e in entities])
 
@@ -141,6 +141,26 @@ class RuntimeTests(unittest.IsolatedAsyncioTestCase):
             await async_setup_entry(hass,entry,MagicMock())
         self.assertEqual(registry.async_update_entity.call_count,8)
         self.assertTrue(all(call.kwargs == {"hidden_by": RegistryEntryHider.INTEGRATION} for call in registry.async_update_entity.call_args_list))
+
+    async def test_optional_profile_and_explicitly_removed_entities(self):
+        for minimal, expected in ((True, 11), (False, 19)):
+            with self.subTest(minimal=minimal):
+                c = fixture()
+                entry = SimpleNamespace(data={"id":"test","native_energy":True,"adopted_helpers":["meter_energy","eps_energy"]},
+                                        runtime_data=c,entry_id="test",options={"minimal_view":minimal})
+                registry = MagicMock()
+                # Deleted registry entries are not returned by async_get_entity_id.
+                registry.async_get_entity_id.return_value = None
+                hass = SimpleNamespace(config_entries=SimpleNamespace(async_entries=lambda: []))
+                add = MagicMock()
+                with patch("custom_components.ecactusecos.sensor.er.async_get",return_value=registry):
+                    await async_setup_entry(hass,entry,add)
+                entities = add.call_args.args[0]
+                self.assertEqual(len(entities),expected)
+                self.assertEqual(sum(e.essential for e in entities),11)
+                self.assertEqual(sum(isinstance(e,EnergySensor) for e in entities),6 if minimal else 8)
+                self.assertFalse(any("inverter" in e.unique_id for e in entities))
+                registry.async_update_entity.assert_not_called()
 
     async def test_migration(self):
         entry = SimpleNamespace(version=1, data={"host": "example.com", "username": "fake@example.com", "id": True})

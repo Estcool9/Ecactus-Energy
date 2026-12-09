@@ -11,7 +11,7 @@ Independent, community-maintained Home Assistant integration for Ecactus Ecos / 
 - One coordinated cloud polling loop per account with bounded retry/backoff and standard TLS verification.
 - Aggregate PV, household, grid, meter, EPS and battery power, plus battery SOC.
 - On a fresh single-inverter installation, no redundant per-inverter copies. Existing per-device entities are retained on upgrades; multi-inverter sites expose individual readings.
-- Fresh installations enable exactly 11 Energy dashboard sensors: six energy totals, four signed or unsigned power measurements, and battery SOC. Eight additional diagnostic/auxiliary measurement entities are registered but disabled by default; enable them individually if needed. On upgraded installations, minimal view hides existing auxiliary entities without disabling them, so historical data and automations continue to work.
+- Fresh installations enable exactly 11 Energy dashboard sensors: six energy totals, four signed or unsigned power measurements, and battery SOC. Eight additional auxiliary measurement entities are not registered in minimal view; turn off minimal view to create them. On upgraded installations, minimal view hides existing auxiliary entities without disabling them, so historical data and automations continue to work.
 - Configurable cloud polling every 30, 60 (default), or 120 seconds, bounded retries and a 120-second failure retry delay. Privacy-safe diagnostics distinguish time since a successful request from time since values changed.
 - Missing samples remain unavailable rather than becoming false zero values. Native energy estimates do not integrate across long outages, failed updates or restarts.
 - English and French setup, no device control or changes to battery settings.
@@ -47,7 +47,7 @@ For battery state of charge select `sensor.ecactusecos_battery_soc` (%). Set the
 
 All native energy estimates are kWh. New nonnegative counters use total_increasing; the signed net meter and adopted historical Integration helpers use total to preserve their existing semantics. Do not select the signed net meter instead of separate grid import/export totals. `gridPower` is not the signed site meter; use `meterPower` for import/export. Verify power direction and topology against your inverter model and official app.
 
-The eight optional entities are EPS power/energy, inverter grid power, signed net meter energy, battery charge/discharge power and grid import/export power. Multi-inverter breakdowns are also optional. In Settings > Devices & services > Ecactus Energy > Configure, turn off Minimal Energy dashboard sensor view to unhide previously enabled auxiliaries. Newly disabled entities can be enabled individually. Old user-hidden legacy duplicates remain hidden; no entity or statistics are deleted.
+The eight optional entities are EPS power/energy, inverter grid power, signed net meter energy, battery charge/discharge power and grid import/export power. Multi-inverter breakdowns are also optional. In Settings > Devices & services > Ecactus Energy > Configure, turn off Minimal Energy dashboard sensor view to unhide previously enabled auxiliaries. New auxiliary entities are created only when the full view is requested. Existing registered auxiliaries are retained to protect upgrades. Explicitly retired entities are not recreated in minimal view. No Recorder statistics are deleted by the integration.
 
 ### Cloud refresh rate and accuracy
 

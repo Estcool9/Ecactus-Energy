@@ -74,20 +74,25 @@ async def async_setup_entry(hass, entry, async_add_entities):
             entities.append(PowerSensor(coordinator, entry, f"{DOMAIN}_{account}_{key}", name, key))
         for key, source in ENERGY_SOURCES.items():
             entities.append(EnergySensor(coordinator, entry, f"{DOMAIN}_{account}_{key}", key, source, adopted=key in adopted))
-    # Disabled by default applies only to newly registered optional entities.
-    # Existing entities stay enabled and keep their statistics/automation links.
+    # Minimal installs must not register unused entities at all. For an
+    # existing installation, never silently remove registered auxiliaries:
+    # automations and history may depend on them. Explicitly removed entities
+    # will not be recreated in minimal mode.
     minimal = entry.options.get(CONF_MINIMAL_VIEW, True)
+    selected = []
     for entity in entities:
         if not entity.essential:
-            entity._attr_entity_registry_enabled_default = not minimal
             existing_id = registry.async_get_entity_id("sensor", DOMAIN, entity.unique_id)
+            if minimal and not existing_id:
+                continue
             if existing_id:
                 registered = registry.async_get(existing_id)
                 if registered and minimal and registered.hidden_by is None:
                     registry.async_update_entity(existing_id, hidden_by=er.RegistryEntryHider.INTEGRATION)
                 elif registered and not minimal and registered.hidden_by == er.RegistryEntryHider.INTEGRATION:
                     registry.async_update_entity(existing_id, hidden_by=None)
-    async_add_entities(entities)
+        selected.append(entity)
+    async_add_entities(selected)
 
 
 class BaseSensor(CoordinatorEntity, SensorEntity):

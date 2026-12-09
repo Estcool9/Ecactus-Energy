@@ -38,3 +38,7 @@ Historical misclassified battery values are not rewritten. Native integration in
 ## Minimal profile (0.2.4)
 
 The new-install default is 11 enabled Energy dashboard sensors. Optional entities are disabled only when first registered; previously active auxiliary entities are hidden using the HA entity registry, not disabled. Their existing states, IDs, Recorder statistics and automations are retained. The Configure option Minimal Energy dashboard sensor view can be turned off to unhide integration-hidden auxiliaries. User-hidden aliases are untouched. No Energy preferences or counter baselines are changed.
+
+## Compact registration (0.2.5)
+
+A new minimal installation registers only 11 essential entities. Existing registered optional entities are intentionally preserved on upgrade to avoid breaking references. A site administrator who wants to retire old optional sensors must first audit references and back up Recorder, the entity registry and restore data. Remove only unused entities using a validated migration; do not purge their statistics. Explicitly removed auxiliaries are not recreated in minimal view. Full view can register optional sensors again, but retired counters no longer accumulate while absent and their previous totals require valid restore data or an assisted recovery from backup. Never reset a migrated counter to zero. Do not remove the Home Assistant Energy-managed inverted battery sensor when the dashboard uses it.
