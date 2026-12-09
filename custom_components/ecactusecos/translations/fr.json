@@ -19,5 +19,17 @@
     "abort": {
       "already_configured": "Ce compte est déjà configuré"
     }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Paramètres Ecactus Energy",
+        "description": "Le cloud peut ne publier de nouvelles mesures que toutes les cinq minutes. Interroger plus vite ne force pas l'onduleur à envoyer des données fraîches. La vue minimale masque les capteurs auxiliaires existants sans les désactiver ; les nouveaux capteurs auxiliaires peuvent être activés individuellement.",
+        "data": {
+          "poll_interval": "Intervalle des requêtes cloud (secondes)",
+          "minimal_view": "Vue minimale des capteurs Énergie"
+        }
+      }
+    }
   }
 }

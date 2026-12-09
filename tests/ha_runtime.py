@@ -13,6 +13,9 @@ from custom_components.ecactusecos import async_migrate_entry
 from custom_components.ecactusecos.client import ResilientEcactusEcos
 from custom_components.ecactusecos.coordinator import EcactusCoordinator
 from custom_components.ecactusecos.sensor import async_setup_entry, EnergySensor
+from custom_components.ecactusecos.const import poll_interval
+from custom_components.ecactusecos.diagnostics import async_get_config_entry_diagnostics
+from homeassistant.helpers.entity_registry import RegistryEntryHider
 from ecactusecos import EcactusEcos, EcactusEcosConnectionException
 from yarl import URL
 
@@ -30,8 +33,9 @@ class RuntimeTests(unittest.IsolatedAsyncioTestCase):
         for legacy in (False, True):
             with self.subTest(legacy=legacy):
                 coordinator = fixture()
-                entry = SimpleNamespace(data={"id": True} if legacy else {"id": "test", "native_energy": True}, runtime_data=coordinator, entry_id="test_entry")
+                entry = SimpleNamespace(data={"id": True} if legacy else {"id": "test", "native_energy": True}, runtime_data=coordinator, entry_id="test_entry", options={})
                 registry = MagicMock()
+                registry.async_get.return_value = SimpleNamespace(hidden_by=None)
                 registry.async_get_entity_id.side_effect = lambda domain, platform, uid: "sensor.ecactusecos_solar_power" if legacy and uid.endswith("solarPower_rate") else "sensor.legacy_per_device" if legacy and "inverter" in uid else None
                 helpers = [SimpleNamespace(domain="integration", data={}, options={"source":"sensor.ecactusecos_solar_power"})] if legacy else []
                 hass = SimpleNamespace(config_entries=SimpleNamespace(async_entries=lambda: helpers))
@@ -42,6 +46,9 @@ class RuntimeTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(len(entities), 14 if legacy else 19)
                 self.assertEqual(len({entity.unique_id for entity in entities}), len(entities))
                 self.assertEqual(sum(isinstance(e, EnergySensor) for e in entities), 0 if legacy else 8)
+                if not legacy:
+                    self.assertEqual(sum(e.entity_registry_enabled_default for e in entities), 11)
+                    self.assertEqual(sum(not e.entity_registry_enabled_default for e in entities), 8)
                 if legacy:
                     self.assertIn("ecactusecos_True_inverterSolarPower_rate", [e.unique_id for e in entities])
 
@@ -102,6 +109,38 @@ class RuntimeTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(data["values"]["battery_charge_power"], 0)
         self.assertEqual(data["values"]["battery_discharge_power"], 100)
         self.assertIsNone(data["values"]["homePower"])
+
+    async def test_poll_options_and_diagnostics(self):
+        for value in (30, 60, 120):
+            self.assertEqual(poll_interval({"poll_interval": value}), value)
+        for value in (5, 0, "bad", None):
+            self.assertEqual(poll_interval({"poll_interval": value}), 60)
+        c = SimpleNamespace(last_success_at=None, last_change_at=None, _last_values=None)
+        EcactusCoordinator._record_success(c, {"timestamp": 10, "values": {"solarPower": 500}})
+        EcactusCoordinator._record_success(c, {"timestamp": 40, "values": {"solarPower": 500}})
+        self.assertEqual(c.last_change_at, 10)
+        self.assertEqual(c.last_success_at, 40)
+        EcactusCoordinator._record_success(c, {"timestamp": 70, "values": {"solarPower": 600}})
+        self.assertEqual(c.last_change_at, 70)
+        c.data = {"devices": {"private-inverter": {}}, "values": {"solarPower": 600}}
+        c.last_update_success = True
+        d = await async_get_config_entry_diagnostics(None, SimpleNamespace(runtime_data=c, options={"poll_interval":30}))
+        self.assertEqual(d["device_count"],1)
+        self.assertFalse(d["source_timestamp_verified"])
+        self.assertNotIn("private-inverter", str(d))
+        self.assertNotIn("600", str(d["available_measurement_fields"]))
+
+    async def test_existing_auxiliaries_are_hidden_not_disabled(self):
+        c = fixture()
+        entry = SimpleNamespace(data={"id":"test","native_energy":True}, runtime_data=c, entry_id="existing", options={})
+        registry = MagicMock()
+        registry.async_get_entity_id.side_effect = lambda domain, platform, uid: "sensor."+uid if "device_" not in uid and "inverter" not in uid else None
+        registry.async_get.return_value = SimpleNamespace(hidden_by=None)
+        hass = SimpleNamespace(config_entries=SimpleNamespace(async_entries=lambda: []))
+        with patch("custom_components.ecactusecos.sensor.er.async_get",return_value=registry):
+            await async_setup_entry(hass,entry,MagicMock())
+        self.assertEqual(registry.async_update_entity.call_count,8)
+        self.assertTrue(all(call.kwargs == {"hidden_by": RegistryEntryHider.INTEGRATION} for call in registry.async_update_entity.call_args_list))
 
     async def test_migration(self):
         entry = SimpleNamespace(version=1, data={"host": "example.com", "username": "fake@example.com", "id": True})

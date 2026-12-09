@@ -19,5 +19,17 @@
     "abort": {
       "already_configured": "This account is already configured"
     }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Ecactus Energy settings",
+        "description": "The cloud may publish new measurements only every five minutes. Faster polling cannot force fresh inverter measurements. Minimal view hides existing auxiliary sensors without disabling them; new auxiliary sensors can be enabled individually.",
+        "data": {
+          "poll_interval": "Cloud polling interval (seconds)",
+          "minimal_view": "Minimal Energy dashboard sensor view"
+        }
+      }
+    }
   }
 }

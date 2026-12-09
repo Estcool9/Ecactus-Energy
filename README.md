@@ -11,7 +11,8 @@ Independent, community-maintained Home Assistant integration for Ecactus Ecos / 
 - One coordinated cloud polling loop per account with bounded retry/backoff and standard TLS verification.
 - Aggregate PV, household, grid, meter, EPS and battery power, plus battery SOC.
 - On a fresh single-inverter installation, no redundant per-inverter copies. Existing per-device entities are retained on upgrades; multi-inverter sites expose individual readings.
-- Fresh installations automatically expose four directional power sensors (charge/discharge/import/export) and eight estimated kWh sensors (PV, home, EPS, signed net meter, charge, discharge, import, export).
+- Fresh installations enable exactly 11 Energy dashboard sensors: six energy totals, four signed or unsigned power measurements, and battery SOC. Eight additional diagnostic/auxiliary measurement entities are registered but disabled by default; enable them individually if needed. On upgraded installations, minimal view hides existing auxiliary entities without disabling them, so historical data and automations continue to work.
+- Configurable cloud polling every 30, 60 (default), or 120 seconds, bounded retries and a 120-second failure retry delay. Privacy-safe diagnostics distinguish time since a successful request from time since values changed.
 - Missing samples remain unavailable rather than becoming false zero values. Native energy estimates do not integrate across long outages, failed updates or restarts.
 - English and French setup, no device control or changes to battery settings.
 
@@ -31,7 +32,26 @@ The technical domain is deliberately **ecactusecos**. Back up HA (including Reco
 
 ## Energy dashboard
 
-New users: select the native solar energy sensor for production, grid import/export energy for grid, battery discharge/charge energy for battery, and the battery SOC sensor. Native energy estimates are kWh. New nonnegative counters use total_increasing; the signed net meter and adopted historical Integration helpers use total to preserve their existing semantics. Do not select the signed net meter in place of separate grid import/export counters. Grid direction uses signed meter power; positive meter = import, negative = export. Positive battery = charge, negative = discharge (validated against site power balance and battery SOC). For the Energy dashboard instantaneous battery flow, use its inversion option when needed; the raw signed sensor is unchanged. Verify sign convention against your model and the official app before using derived counters. These are sampled estimates, not certified billing meters or vendor lifetime counters.
+Under **Settings > Dashboards > Energy**, add the following sources. The names shown below are the default IDs for a fresh single-account install; if upgrading, select your original entity IDs instead (do not create replacements).
+
+| Energy source | Energy sensor (kWh) | Optional live power (W) |
+| --- | --- | --- |
+| Solar panels | `sensor.ecactusecos_solar_energy` | `sensor.ecactusecos_solar_power` |
+| Electricity grid import | `sensor.ecactusecos_grid_import_energy` | `sensor.ecactusecos_meter_power` (positive import) |
+| Electricity grid export | `sensor.ecactusecos_grid_export_energy` | Same signed meter, negative export |
+| Battery charge | `sensor.ecactusecos_battery_charge_energy` | `sensor.ecactusecos_battery_power` (positive charge) |
+| Battery discharge | `sensor.ecactusecos_battery_discharge_energy` | Same signed battery, negative discharge |
+| Home consumption | `sensor.ecactusecos_home_energy` | `sensor.ecactusecos_home_power` |
+
+For battery state of charge select `sensor.ecactusecos_battery_soc` (%). Set the battery power sign convention in the Energy dashboard accordingly. Use a single signed power sensor for the grid and battery, not both a signed sensor and its directional components. Configure an independent whole-home meter only if the Ecos home reading actually represents your entire home. It overrides calculated home consumption; do not add it again as an individual device. Existing Energy preferences are never automatically rewritten.
+
+All native energy estimates are kWh. New nonnegative counters use total_increasing; the signed net meter and adopted historical Integration helpers use total to preserve their existing semantics. Do not select the signed net meter instead of separate grid import/export totals. `gridPower` is not the signed site meter; use `meterPower` for import/export. Verify power direction and topology against your inverter model and official app.
+
+The eight optional entities are EPS power/energy, inverter grid power, signed net meter energy, battery charge/discharge power and grid import/export power. Multi-inverter breakdowns are also optional. In Settings > Devices & services > Ecactus Energy > Configure, turn off Minimal Energy dashboard sensor view to unhide previously enabled auxiliaries. Newly disabled entities can be enabled individually. Old user-hidden legacy duplicates remain hidden; no entity or statistics are deleted.
+
+### Cloud refresh rate and accuracy
+
+The original project's [issue #3](https://github.com/sjhoeksma/ecactus-ecos-cloud/issues/3) reports 4–5 minute cloud telemetry updates. Observations from a real installation are consistent with that behavior. The request interval and actual inverter publication interval are distinct. Select 30 seconds in the integration options for a faster check, 60 seconds (default) for normal use, or 120 seconds for lower API load. A failed cloud update is retried after a longer delay rather than hammering the service. No sub-minute source publication cadence is guaranteed. Download integration diagnostics to distinguish the time since a successful response from the time since an observed value change; neither is a verified source timestamp. Repeated unchanged measurements may be valid. Native counters estimate energy from sampled power; no measurement is invented during outages or long gaps. A documented, validated local transport or vendor energy counters would improve accuracy more than excessive polling. No arbitrary battery mode control is provided.
 
 ## Roadmap
 

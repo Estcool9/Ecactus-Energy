@@ -10,7 +10,8 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import DERIVED_KEYS, DOMAIN, ENERGY_SOURCES, MAX_SAMPLE_GAP, RAW_KEYS, RAW_NAMES
+from .const import (CONF_MINIMAL_VIEW, DERIVED_KEYS, DOMAIN, ENERGY_SOURCES, ESSENTIAL_ENERGY,
+                    ESSENTIAL_RAW, MAX_SAMPLE_GAP, RAW_KEYS, RAW_NAMES, poll_interval)
 from .energy import EnergyAccumulator, legacy_device_key, name_key, number
 
 
@@ -73,6 +74,19 @@ async def async_setup_entry(hass, entry, async_add_entities):
             entities.append(PowerSensor(coordinator, entry, f"{DOMAIN}_{account}_{key}", name, key))
         for key, source in ENERGY_SOURCES.items():
             entities.append(EnergySensor(coordinator, entry, f"{DOMAIN}_{account}_{key}", key, source, adopted=key in adopted))
+    # Disabled by default applies only to newly registered optional entities.
+    # Existing entities stay enabled and keep their statistics/automation links.
+    minimal = entry.options.get(CONF_MINIMAL_VIEW, True)
+    for entity in entities:
+        if not entity.essential:
+            entity._attr_entity_registry_enabled_default = not minimal
+            existing_id = registry.async_get_entity_id("sensor", DOMAIN, entity.unique_id)
+            if existing_id:
+                registered = registry.async_get(existing_id)
+                if registered and minimal and registered.hidden_by is None:
+                    registry.async_update_entity(existing_id, hidden_by=er.RegistryEntryHider.INTEGRATION)
+                elif registered and not minimal and registered.hidden_by == er.RegistryEntryHider.INTEGRATION:
+                    registry.async_update_entity(existing_id, hidden_by=None)
     async_add_entities(entities)
 
 
@@ -93,6 +107,7 @@ class PowerSensor(BaseSensor):
         super().__init__(coordinator, entry, uid, name)
         self.key = key
         self.device_id = device_id
+        self.essential = device_id is None and key in ESSENTIAL_RAW
         if key == "batterySoc":
             self._attr_device_class = SensorDeviceClass.BATTERY
             self._attr_native_unit_of_measurement = PERCENTAGE
@@ -126,6 +141,8 @@ class EnergySensor(CoordinatorEntity, RestoreSensor):
         self._attr_name = key.replace("_", " ").title() if adopted else f"{DOMAIN}_{key}"
         self._attr_device_info = DeviceInfo(identifiers={(DOMAIN, entry.entry_id)}, name="Ecactus Energy", manufacturer="Ecactus / Weiheng")
         self.source = source
+        self.essential = key in ESSENTIAL_ENERGY
+        self.max_gap = max(MAX_SAMPLE_GAP, poll_interval(getattr(entry, "options", {})) * 2.5)
         self.adopted = adopted
         self._ready = False
         self._baseline = Decimal(0)
@@ -168,7 +185,7 @@ class EnergySensor(CoordinatorEntity, RestoreSensor):
             return
         data = self.coordinator.data
         power = data["values"].get(self.source) if self.coordinator.last_update_success else None
-        self.accumulator.add(power, data["timestamp"], MAX_SAMPLE_GAP)
+        self.accumulator.add(power, data["timestamp"], self.max_gap)
 
     def _handle_coordinator_update(self):
         self._sample()

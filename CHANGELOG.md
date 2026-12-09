@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.4
+
+- Enable an 11-sensor Energy dashboard profile by default on new installations. Optional auxiliaries are disabled by default; existing auxiliary entities are hidden via the entity registry, never disabled or deleted. User-hidden legacy aliases stay hidden.
+- Add a configuration options flow with 30/60/120-second cloud polling and a minimal-view switch.
+- Add bounded failure retry delay and redacted diagnostics that distinguish successful cloud requests from observed value changes, without claiming verified inverter sample timestamps.
+- Document recommended Energy dashboard sensor mapping and upstream cloud refresh limitations.
+- Keep existing energy totals, statistic IDs, units, entity IDs and Energy preferences unchanged.
+
 ## 0.2.3
 
 - Add Marketplace categories for solar/battery systems and energy metering, and cloud connectivity metadata.
