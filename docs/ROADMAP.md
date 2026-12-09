@@ -1,6 +1,6 @@
 # Roadmap
 
-- **0.2.x** — cloud reliability, native read-only directional power and energy for new installations, compatibility with existing entity IDs, regression tests and HACS packaging.
+- **0.2.x** — cloud reliability, native read-only directional power and energy for new installations, compatibility with existing entity IDs, assisted standard-helper adoption, signed net-meter energy, regression tests and HACS packaging.
 - **0.3.x** — options flow, safe reauthentication, redacted diagnostics, configurable interval, multi-inverter topology refresh and model coverage.
 - **0.4.x** — validated vendor energy counters, daily/monthly/yearly views, optional tariffs, self-consumption and autonomy calculations; avoid duplicate energy series.
 - **0.5.x** — research documented LAN interfaces and Modbus support per device model; identify protocol and validate telemetry on test equipment.

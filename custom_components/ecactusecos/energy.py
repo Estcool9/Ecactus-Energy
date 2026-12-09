@@ -65,6 +65,7 @@ class EnergyAccumulator:
     total: float = 0.0
     last_power: float | None = None
     last_time: float | None = None
+    signed: bool = False
 
     def add(self, power, timestamp, max_gap=150):
         power = number(power)
@@ -72,7 +73,8 @@ class EnergyAccumulator:
         if power is None or timestamp is None:
             self.last_power = self.last_time = None
             return self.total
-        power = max(0.0, power)
+        if not self.signed:
+            power = max(0.0, power)
         if self.last_time is not None and self.last_power is not None:
             dt = timestamp - self.last_time
             if 0 < dt <= max_gap:

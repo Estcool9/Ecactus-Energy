@@ -57,6 +57,15 @@ class EnergyTests(unittest.TestCase):
         self.assertEqual(meter.add(1000, 1000), before)
         self.assertAlmostEqual(meter.add(1000, 1060), before + 1/60)
 
+    def test_signed_meter(self):
+        meter = energy.EnergyAccumulator(signed=True)
+        meter.add(-1000, 0)
+        meter.add(-1000, 60)
+        self.assertAlmostEqual(meter.total, -1 / 60)
+        meter.add(1000, 120)
+        meter.add(1000, 180)
+        self.assertAlmostEqual(meter.total, 0)
+
     def test_legacy_id(self):
         self.assertEqual(energy.legacy_device_key("Inverter", "batterySoc"), "inverterBatterySoc")
         self.assertEqual(energy.name_key("inverterBatterySoc"), "inverter_battery_soc")

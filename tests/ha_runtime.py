@@ -1,5 +1,6 @@
 """Run in Home Assistant's Python environment, no live credentials or API."""
 import asyncio
+from decimal import Decimal
 from pathlib import Path
 import sys
 from types import SimpleNamespace
@@ -38,20 +39,20 @@ class RuntimeTests(unittest.IsolatedAsyncioTestCase):
                 with patch("custom_components.ecactusecos.sensor.er.async_get", return_value=registry):
                     await async_setup_entry(hass, entry, add)
                 entities = add.call_args.args[0]
-                self.assertEqual(len(entities), 14 if legacy else 18)
+                self.assertEqual(len(entities), 14 if legacy else 19)
                 self.assertEqual(len({entity.unique_id for entity in entities}), len(entities))
-                self.assertEqual(sum(isinstance(e, EnergySensor) for e in entities), 0 if legacy else 7)
+                self.assertEqual(sum(isinstance(e, EnergySensor) for e in entities), 0 if legacy else 8)
                 if legacy:
                     self.assertIn("ecactusecos_True_inverterSolarPower_rate", [e.unique_id for e in entities])
 
     async def test_energy_sensor_recovery(self):
         c = fixture()
         e = EnergySensor(c, SimpleNamespace(entry_id="test"), "test_energy", "solar_energy", "solarPower")
-        e.accumulator.total = 12.5
+        e._restore_baseline(SimpleNamespace(native_unit_of_measurement="kWh", native_value=Decimal("12.5")))
         e._sample()
         c.data["timestamp"] = 70
         e._sample()
-        self.assertAlmostEqual(e.native_value, 12.5 + 500 * 60 / 3_600_000, places=6)
+        self.assertAlmostEqual(float(e.native_value), 12.5 + 500 * 60 / 3_600_000, places=6)
         c.last_update_success = False
         e._sample()
         before = e.native_value
@@ -59,6 +60,30 @@ class RuntimeTests(unittest.IsolatedAsyncioTestCase):
         c.data["timestamp"] = 130
         e._sample()
         self.assertEqual(e.native_value, before)
+
+    async def test_adopted_restore_exact_and_signed(self):
+        c = fixture()
+        entry = SimpleNamespace(entry_id="test")
+        e = EnergySensor(c, entry, "existing", "solar_energy", "solarPower", adopted=True)
+        self.assertIsNone(e.native_value)
+        e._restore_baseline(None)
+        self.assertIsNone(e.native_value)
+        self.assertFalse(e.available)
+        baseline = Decimal("3184.123456789012345678901234")
+        e._restore_baseline(SimpleNamespace(native_unit_of_measurement="kWh", native_value=baseline))
+        self.assertEqual(e.native_value, baseline)
+        self.assertEqual(e.state_class.value, "total")
+        e._sample()
+        c.data["timestamp"] = 70
+        e._sample()
+        self.assertGreater(e.native_value, baseline)
+        meter = EnergySensor(c, entry, "meter", "meter_energy", "meterPower", adopted=True)
+        meter._restore_baseline(SimpleNamespace(native_unit_of_measurement="kWh", native_value=Decimal("-5.25")))
+        self.assertEqual(meter.native_value, Decimal("-5.25"))
+        meter._sample()
+        c.data["timestamp"] = 130
+        meter._sample()
+        self.assertLess(meter.native_value, Decimal("-5.25"))
 
     async def test_retry(self):
         c = ResilientEcactusEcos("fake", "fake")

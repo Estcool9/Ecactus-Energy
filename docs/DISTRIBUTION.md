@@ -2,7 +2,7 @@
 
 The integration is independently published on GitHub and can be added by repository URL in Home Assistant Marketplace or HACS. This is separate from listing in the default catalog.
 
-The `Validate` workflow runs offline and HA runtime tests, Hassfest and strict HACS validation (no ignored checks). Release publishing validates code, runtime, Hassfest and brand assets; it does not claim default-catalog approval. The first release is manually installable. Catalog submission must wait for **all** strict HACS checks and a full release as required by [HACS](https://www.hacs.xyz/docs/publish/include/).
+The `Validate` workflow runs offline and HA runtime tests, Hassfest and strict HACS validation (no ignored checks). Release publishing validates code, runtime, Hassfest, strict HACS validation and brand assets; it does not claim default-catalog approval. The first release is manually installable. Catalog submission must wait for **all** strict HACS checks and a full release as required by [HACS](https://www.hacs.xyz/docs/publish/include/).
 
 Repository administrator checklist:
 - Public repo, issues enabled, description, relevant topics (e.g. `home-assistant`, `hacs`, `home-assistant-integration`, `ecactus`, `solar-energy`).

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.2
+
+- Add native signed net-meter energy, for eight native energy sensors in new installations.
+- Restore migrated helper totals with Decimal precision and preserve their total state class; do not reset a migrated counter when restore data is missing.
+- Add a strict, opt-in offline migration tool for the standard 12-helper layout. Preserve entity IDs, registry UUIDs, historical statistics and Energy configuration; disable old helper entries for rollback.
+- Hide a verified redundant single-device legacy alias group during assisted migration, without stopping its measurements or deleting its history.
+- Add signed meter, restore and migration regression tests.
+
 ## 0.2.1
 
 - Correct battery power direction: positive charge, negative discharge, verified against live power balance and state-of-charge changes.

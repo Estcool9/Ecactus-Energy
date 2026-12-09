@@ -1,6 +1,7 @@
 """Native power and energy entities with history-safe legacy compatibility."""
 from __future__ import annotations
 
+from decimal import Decimal, InvalidOperation
 from hashlib import sha256
 
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorStateClass, RestoreSensor
@@ -65,11 +66,13 @@ async def async_setup_entry(hass, entry, async_add_entities):
     # Existing helpers carry cumulative totals and statistic IDs; replacing them would
     # risk a discontinuity. Fresh installs (or legacy sites without helpers) get
     # built-in derived power and estimated energy sensors automatically.
-    if entry.data.get("native_energy") or not _linked_helpers(hass, raw_ids):
+    adopted = set(entry.data.get("adopted_helpers", ()))
+    if entry.data.get("native_energy") or adopted or not _linked_helpers(hass, raw_ids):
         for key in DERIVED_KEYS:
-            entities.append(PowerSensor(coordinator, entry, f"{DOMAIN}_{account}_{key}", f"{DOMAIN}_{key}", key))
+            name = key.replace("_", " ").title() if key in adopted else f"{DOMAIN}_{key}"
+            entities.append(PowerSensor(coordinator, entry, f"{DOMAIN}_{account}_{key}", name, key))
         for key, source in ENERGY_SOURCES.items():
-            entities.append(EnergySensor(coordinator, entry, f"{DOMAIN}_{account}_{key}", key, source))
+            entities.append(EnergySensor(coordinator, entry, f"{DOMAIN}_{account}_{key}", key, source, adopted=key in adopted))
     async_add_entities(entities)
 
 
@@ -117,32 +120,52 @@ class EnergySensor(CoordinatorEntity, RestoreSensor):
     _attr_state_class = SensorStateClass.TOTAL_INCREASING
     _attr_suggested_display_precision = 3
 
-    def __init__(self, coordinator, entry, uid, key, source):
+    def __init__(self, coordinator, entry, uid, key, source, *, adopted=False):
         super().__init__(coordinator)
         self._attr_unique_id = uid
-        self._attr_name = f"{DOMAIN}_{key}"
+        self._attr_name = key.replace("_", " ").title() if adopted else f"{DOMAIN}_{key}"
         self._attr_device_info = DeviceInfo(identifiers={(DOMAIN, entry.entry_id)}, name="Ecactus Energy", manufacturer="Ecactus / Weiheng")
         self.source = source
-        self.accumulator = EnergyAccumulator()
+        self.adopted = adopted
+        self._ready = False
+        self._baseline = Decimal(0)
+        self.accumulator = EnergyAccumulator(signed=key == "meter_energy")
+        if adopted or self.accumulator.signed:
+            # Keep the original helper's state class (signed meter can decrease).
+            self._attr_state_class = SensorStateClass.TOTAL
 
     @property
     def native_value(self):
-        return round(self.accumulator.total, 6)
+        return self._baseline + Decimal(str(self.accumulator.total)) if self._ready else None
 
     @property
     def available(self):
-        return super().available and self.coordinator.data["values"].get(self.source) is not None
+        return self._ready and super().available and self.coordinator.data["values"].get(self.source) is not None
 
     async def async_added_to_hass(self):
         await super().async_added_to_hass()
         previous = await self.async_get_last_sensor_data()
+        self._restore_baseline(previous)
+        if self._ready:
+            self._sample()
+
+    def _restore_baseline(self, previous):
+        """Keep exact Decimal totals when moving an existing Integration helper."""
         if previous is not None and previous.native_unit_of_measurement == UnitOfEnergy.KILO_WATT_HOUR:
-            value = number(previous.native_value)
-            if value is not None and value >= 0:
-                self.accumulator.total = value
-        self._sample()
+            try:
+                value = Decimal(str(previous.native_value))
+                if value.is_finite() and (self.accumulator.signed or value >= 0):
+                    self._baseline = value
+                    self._ready = True
+                    return
+            except (InvalidOperation, ValueError, TypeError):
+                pass
+        # Missing restore data must not fabricate a zero for a migrated counter.
+        self._ready = not self.adopted
 
     def _sample(self):
+        if not self._ready:
+            return
         data = self.coordinator.data
         power = data["values"].get(self.source) if self.coordinator.last_update_success else None
         self.accumulator.add(power, data["timestamp"], MAX_SAMPLE_GAP)
