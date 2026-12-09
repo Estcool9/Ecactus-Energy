@@ -7,4 +7,8 @@
 5. Check every existing entity, your Energy settings, units, statistics and last recorded totals. If a helper's source is incorrect (e.g. battery discharge integrating charge power), edit that helper in place without resetting the total. Past erroneous values are not automatically recalculated. Ensure missing source states remain unavailable.
 6. Rollback: restore component files compatible with config entry version 2 (or restore matching config entry backup as appropriate). Never blindly restore an older full database over newer measurements. Review backup/restore with HA stopped where required.
 
+### Battery direction correction in 0.2.1
+
+Cloud battery power is positive while charging and negative while discharging on the validated model. Version 0.2.0 reversed native directional sensors. Version 0.2.1 corrects the interpretation without renaming or resetting their energy counters. Existing template helpers are not rewritten by the integration: if they used the old convention, change charge to `max(0, power)` and discharge to `max(0, -power)` in place; keep the associated Integration helpers and statistics IDs. Previous misclassified energy stays in historical records. Review any automations that relied on the old directional values. Raw battery power, grid sign, Energy dashboard configuration and SOC are unchanged.
+
 No automatic backfill is performed. Native estimates start from zero on first creation and restore from HA after restarts; they skip invalid samples and gaps longer than 150 seconds. Existing historical helper totals remain owned by their original helper integrations.

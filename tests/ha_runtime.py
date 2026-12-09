@@ -74,7 +74,8 @@ class RuntimeTests(unittest.IsolatedAsyncioTestCase):
         client.actuals = AsyncMock(return_value={"d1": {"batterySoc": .8, "solarPower": 500, "batteryPower": -100, "meterPower": 200}})
         data = await EcactusCoordinator._fetch(SimpleNamespace(client=client))
         self.assertEqual(data["values"]["batterySoc"], 80)
-        self.assertEqual(data["values"]["battery_charge_power"], 100)
+        self.assertEqual(data["values"]["battery_charge_power"], 0)
+        self.assertEqual(data["values"]["battery_discharge_power"], 100)
         self.assertIsNone(data["values"]["homePower"])
 
     async def test_migration(self):

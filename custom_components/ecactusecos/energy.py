@@ -38,12 +38,12 @@ def normalize_measurements(devices):
 
 
 def split_power(values):
-    """Observed Ecos convention: battery negative=charge, meter negative=export."""
+    """Observed Ecos convention: battery positive=charge, meter negative=export."""
     battery = number(values.get("batteryPower"))
     meter = number(values.get("meterPower"))
     return {
-        "battery_charge_power": max(0, -battery) if battery is not None else None,
-        "battery_discharge_power": max(0, battery) if battery is not None else None,
+        "battery_charge_power": max(0, battery) if battery is not None else None,
+        "battery_discharge_power": max(0, -battery) if battery is not None else None,
         "grid_import_power": max(0, meter) if meter is not None else None,
         "grid_export_power": max(0, -meter) if meter is not None else None,
     }

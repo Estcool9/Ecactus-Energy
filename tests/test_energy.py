@@ -12,9 +12,23 @@ spec.loader.exec_module(energy)
 
 class EnergyTests(unittest.TestCase):
     def test_signs(self):
-        self.assertEqual(energy.split_power({"batteryPower": -400, "meterPower": -100}), {"battery_charge_power": 400, "battery_discharge_power": 0, "grid_import_power": 0, "grid_export_power": 100})
-        self.assertEqual(energy.split_power({"batteryPower": 500, "meterPower": 200})["battery_discharge_power"], 500)
+        self.assertEqual(energy.split_power({"batteryPower": -400, "meterPower": -100}), {"battery_charge_power": 0, "battery_discharge_power": 400, "grid_import_power": 0, "grid_export_power": 100})
+        self.assertEqual(energy.split_power({"batteryPower": 500, "meterPower": 200})["battery_charge_power"], 500)
         self.assertEqual(energy.split_power({"batteryPower": 500, "meterPower": 200})["grid_import_power"], 200)
+
+    def test_charge_discharge_energy_direction(self):
+        # Synthetic balanced solar charging and nighttime discharging samples.
+        charge = energy.EnergyAccumulator(100)
+        discharge = energy.EnergyAccumulator(200)
+        for t, watts in [(0, 1200), (60, 1200), (120, 0), (180, -600), (240, -600)]:
+            p = energy.split_power({"batteryPower": watts, "meterPower": 0})
+            charge.add(p["battery_charge_power"], t)
+            discharge.add(p["battery_discharge_power"], t)
+        self.assertAlmostEqual(charge.total, 100 + 1800 / 60000)
+        self.assertAlmostEqual(discharge.total, 200 + 900 / 60000)
+        self.assertEqual(energy.split_power({"batteryPower": 0, "meterPower": 0}),
+                         {"battery_charge_power": 0, "battery_discharge_power": 0,
+                          "grid_import_power": 0, "grid_export_power": 0})
 
     def test_missing_not_zero(self):
         self.assertTrue(all(v is None for v in energy.split_power({}).values()))

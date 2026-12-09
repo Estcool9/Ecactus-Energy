@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.1
+
+- Correct battery power direction: positive charge, negative discharge, verified against live power balance and state-of-charge changes.
+- Preserve all raw and native sensor identifiers and cumulative counter totals; prior misclassified energy is not rewritten.
+- Add a charge/discharge energy regression test and update the migration guide for existing helpers.
+
 ## 0.2.0 — initial independent release
 
 - Resilient cloud polling with bounded transport retries and one coordinator.

@@ -29,7 +29,7 @@ The technical domain is deliberately **ecactusecos**. Back up HA (including Reco
 
 ## Energy dashboard
 
-New users: select the native solar energy sensor for production, grid import/export energy for grid, battery discharge/charge energy for battery, and the battery SOC sensor. All native energy estimates are kWh with total_increasing state class. Grid direction uses signed meter power; positive meter = import, negative = export. Positive battery = discharge, negative = charge. Verify sign convention against your model and the official app before using derived counters. These are sampled estimates, not certified billing meters or vendor lifetime counters.
+New users: select the native solar energy sensor for production, grid import/export energy for grid, battery discharge/charge energy for battery, and the battery SOC sensor. All native energy estimates are kWh with total_increasing state class. Grid direction uses signed meter power; positive meter = import, negative = export. Positive battery = charge, negative = discharge (validated against site power balance and battery SOC). For the Energy dashboard instantaneous battery flow, use its inversion option when needed; the raw signed sensor is unchanged. Verify sign convention against your model and the official app before using derived counters. These are sampled estimates, not certified billing meters or vendor lifetime counters.
 
 ## Roadmap
 
